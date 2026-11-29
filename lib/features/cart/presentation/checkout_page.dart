@@ -109,8 +109,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         deliveryLat: _isPickup ? null : _lat,
         deliveryLng: _isPickup ? null : _lng,
       );
-      // No se borra el carrito aquí: el usuario puede revisarlo al volver.
-      // Lo vaciará manualmente o al hacer un nuevo checkout.
+      scope.cart.clear();
       if (!mounted) return;
       await showDialog<void>(
         context: context,

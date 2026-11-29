@@ -468,10 +468,19 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   if (order.store.phone != null)
                     _Fact(label: 'Teléfono', value: order.store.phone!),
                   if (order.buyerName != null)
-                    _Fact(
-                      label: 'Comprador',
-                      value:
-                          '${order.buyerName!}  ·  ${order.buyerRatingLabel}',
+                    GestureDetector(
+                      onTap: order.buyerId != null
+                          ? () => Navigator.pushNamed(
+                                context,
+                                '/buyer-profile',
+                                arguments: order.buyerId,
+                              )
+                          : null,
+                      child: _Fact(
+                        label: 'Comprador',
+                        value:
+                            '${order.buyerName!}  ·  ${order.buyerRatingLabel}',
+                      ),
                     ),
                   if (order.buyerPhone != null)
                     _Fact(label: 'Tel. comprador', value: order.buyerPhone!),
@@ -643,7 +652,7 @@ class _Actions extends StatelessWidget {
           FilledButton.icon(
             onPressed: busy ? null : () => onStatus(status),
             icon: Icon(orderStatusIcon(status)),
-            label: Text(orderActionLabel(status)),
+            label: Text(orderActionLabel(status, isPickup: order.isPickup)),
           ),
         );
       }
@@ -704,7 +713,7 @@ class _Timeline extends StatelessWidget {
             title: Text(
               i == current
                   ? order.statusLabel
-                  : orderStatusLabel(orderTimeline[i]),
+                  : orderStatusLabel(orderTimeline[i], isPickup: order.isPickup),
             ),
             subtitle: when(orderTimeline[i]) != null
                 ? Text(dateTimeLabel(when(orderTimeline[i])!))

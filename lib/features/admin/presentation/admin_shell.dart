@@ -13,6 +13,7 @@ import '../../auth/domain/user.dart';
 import '../../catalog/domain/store.dart';
 import '../../orders/domain/order.dart';
 import '../../orders/presentation/order_tracking_page.dart';
+import '../../profile/presentation/notifications_page.dart';
 import '../../profile/presentation/profile_page.dart';
 
 /// Panel del administrador: resumen, cuentas, tiendas por verificar,
@@ -47,6 +48,7 @@ class _AdminShellState extends State<AdminShell> {
       appBar: AppBar(
         title: BrandTitle('Admin · ${_titles[_tab]}'),
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'Mi cuenta',
             icon: const Icon(Icons.account_circle_outlined),
@@ -764,45 +766,78 @@ class _MovementsTabState extends State<_MovementsTab> {
                             .map((p) => ApiConfig.imageUrl(p))
                             .whereType<String>()
                             .toList() ?? [];
-                        return ListTile(
-                          dense: true,
-                          leading: images.isNotEmpty
-                              ? GestureDetector(
-                                  onTap: () => _showPaymentImages(context, images),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(6),
-                                    child: Image.network(
-                                      images.first,
-                                      width: 40,
-                                      height: 40,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => Icon(
-                                        Icons.receipt_long,
-                                        size: 20,
-                                        color: orderStatusColor(raw['status'] as String? ?? ''),
+                        final orderItems = (raw['items'] as List?) ?? [];
+                        return Column(
+                          children: [
+                            ListTile(
+                              dense: true,
+                              leading: images.isNotEmpty
+                                  ? GestureDetector(
+                                      onTap: () => _showPaymentImages(context, images),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: Image.network(
+                                          images.first,
+                                          width: 40,
+                                          height: 40,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Icon(
+                                            Icons.receipt_long,
+                                            size: 20,
+                                            color: orderStatusColor(raw['status'] as String? ?? ''),
+                                          ),
+                                        ),
                                       ),
+                                    )
+                                  : Icon(
+                                      orderStatusIcon(raw['status'] as String? ?? ''),
+                                      color: orderStatusColor(raw['status'] as String? ?? ''),
+                                      size: 20,
                                     ),
-                                  ),
-                                )
-                              : Icon(
-                                  orderStatusIcon(raw['status'] as String? ?? ''),
-                                  color: orderStatusColor(raw['status'] as String? ?? ''),
-                                  size: 20,
+                              title: Text('${raw['code']}  ·  ${soles((raw['total'] as num?) ?? 0)}'),
+                              subtitle: Text(
+                                '${(raw['buyer'] as Map?)?['name'] ?? ''} → '
+                                '${(raw['store'] as Map?)?['business_name'] ?? ''}\n'
+                                '${raw['status_label'] ?? ''}  ·  comisión ${soles((raw['platform_fee'] as num?) ?? 0)}'
+                                '${images.isNotEmpty ? '  ·  ${images.length} captura(s)' : ''}',
+                              ),
+                              isThreeLine: true,
+                              onTap: () {
+                                final id = raw['id'] as int?;
+                                if (id != null) {
+                                  Navigator.pushNamed(context, OrderTrackingPage.route, arguments: id);
+                                }
+                              },
+                            ),
+                            if (orderItems.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 56, right: 16, bottom: 8),
+                                child: Column(
+                                  children: [
+                                    for (final item in orderItems)
+                                      if (item is Map)
+                                        Padding(
+                                          padding: const EdgeInsets.only(bottom: 2),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  '${item['quantity']}× ${item['product_name'] ?? ''}',
+                                                  style: Theme.of(context).textTheme.bodySmall,
+                                                ),
+                                              ),
+                                              Text(
+                                                soles((item['subtotal'] as num?) ?? 0),
+                                                style: Theme.of(context).textTheme.bodySmall,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                  ],
                                 ),
-                          title: Text('${raw['code']}  ·  ${soles((raw['total'] as num?) ?? 0)}'),
-                          subtitle: Text(
-                            '${(raw['buyer'] as Map?)?['name'] ?? ''} → '
-                            '${(raw['store'] as Map?)?['business_name'] ?? ''}\n'
-                            '${raw['status_label'] ?? ''}  ·  comisión ${soles((raw['platform_fee'] as num?) ?? 0)}'
-                            '${images.isNotEmpty ? '  ·  ${images.length} captura(s)' : ''}',
-                          ),
-                          isThreeLine: true,
-                          onTap: () {
-                            final id = raw['id'] as int?;
-                            if (id != null) {
-                              Navigator.pushNamed(context, OrderTrackingPage.route, arguments: id);
-                            }
-                          },
+                              ),
+                            const Divider(height: 1),
+                          ],
                         );
                       }),
                 ],

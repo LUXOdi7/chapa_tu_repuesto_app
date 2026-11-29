@@ -27,6 +27,7 @@ import 'features/orders/presentation/orders_page.dart';
 import 'features/orders/presentation/receipt_page.dart';
 import 'features/profile/presentation/legal_page.dart';
 import 'features/profile/presentation/notifications_page.dart';
+import 'features/profile/presentation/buyer_profile_page.dart';
 import 'features/profile/presentation/profile_page.dart';
 import 'features/supplier/data/supplier_repository.dart';
 import 'features/supplier/presentation/supplier_shell.dart';
@@ -159,6 +160,9 @@ class _ChapaTuRepuestoAppState extends State<ChapaTuRepuestoApp>
         ),
         ReceiptPage.route => MaterialPageRoute<void>(
           builder: (_) => ReceiptPage(orderId: settings.arguments! as int),
+        ),
+        BuyerProfilePage.route => MaterialPageRoute<void>(
+          builder: (_) => const BuyerProfilePage(),
         ),
         ProfilePage.route => MaterialPageRoute<void>(
           builder: (_) => const ProfilePage(),

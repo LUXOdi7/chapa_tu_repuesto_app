@@ -102,6 +102,8 @@ class Order {
     this.buyerRatingCount = 0,
     this.messageCount = 0,
     this.canReviewBuyer = false,
+    this.isPickup = false,
+    this.buyerId,
   });
 
   final int id;
@@ -135,6 +137,8 @@ class Order {
 
   /// Solo la tienda, con el pedido entregado/cerrado y sin haber calificado.
   final bool canReviewBuyer;
+  final bool isPickup;
+  final int? buyerId;
 
   String get buyerRatingLabel => buyerRatingCount == 0
       ? 'Comprador sin calificaciones'
@@ -185,6 +189,8 @@ class Order {
     buyerRatingCount: (json['buyer'] as Map?)?['rating_count'] as int? ?? 0,
     messageCount: json['message_count'] as int? ?? 0,
     canReviewBuyer: json['can_review_buyer'] as bool? ?? false,
+    isPickup: json['is_pickup'] as bool? ?? false,
+    buyerId: (json['buyer'] as Map?)?['id'] as int?,
     deliveryAddress: json['delivery_address'] as String?,
     deliveryLat: asDouble(json['delivery_lat']),
     deliveryLng: asDouble(json['delivery_lng']),
@@ -220,13 +226,13 @@ const orderTimeline = <String>[
 
 /// Etiqueta de un estado al que todavia no se llego (los alcanzados usan el
 /// `status_label` que manda el backend).
-String orderStatusLabel(String status) => switch (status) {
+String orderStatusLabel(String status, {bool isPickup = false}) => switch (status) {
   'created' => 'Creado (pago pendiente)',
   'payment_verified' => 'Pago por verificar',
   'payment_rejected' => 'Pago rechazado',
   'preparing' => 'En preparación',
-  'shipped' => 'Despachado',
-  'delivered' => 'Entregado',
+  'shipped' => isPickup ? 'Listo para recoger en tienda' : 'Despachado',
+  'delivered' => isPickup ? 'Recogido en tienda' : 'Entregado',
   'closed' => 'Cerrado',
   'cancelled' => 'Cancelado',
   _ => status,
@@ -234,15 +240,15 @@ String orderStatusLabel(String status) => switch (status) {
 
 /// Texto del boton que dispara la transicion, desde el punto de vista de quien
 /// puede hacerla.
-String orderActionLabel(String status) => switch (status) {
+String orderActionLabel(String status, {bool isPickup = false}) => switch (status) {
   'payment_verified' => 'Confirmar pago',
   'payment_rejected' => 'Rechazar pago',
   'preparing' => 'Marcar en preparación',
-  'shipped' => 'Marcar despachado',
-  'delivered' => 'Confirmar recepción',
+  'shipped' => isPickup ? 'Listo para recoger' : 'Marcar despachado',
+  'delivered' => isPickup ? 'Confirmar recogida' : 'Confirmar recepción',
   'closed' => 'Calificar y cerrar',
   'cancelled' => 'Cancelar pedido',
-  _ => orderStatusLabel(status),
+  _ => orderStatusLabel(status, isPickup: isPickup),
 };
 
 IconData orderStatusIcon(String status) => switch (status) {
