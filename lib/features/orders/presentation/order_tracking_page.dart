@@ -468,7 +468,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   if (order.store.phone != null)
                     _Fact(label: 'Teléfono', value: order.store.phone!),
                   if (order.buyerName != null)
-                    GestureDetector(
+                    InkWell(
                       onTap: order.buyerId != null
                           ? () => Navigator.pushNamed(
                                 context,
@@ -476,10 +476,21 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                 arguments: order.buyerId,
                               )
                           : null,
-                      child: _Fact(
-                        label: 'Comprador',
-                        value:
-                            '${order.buyerName!}  ·  ${order.buyerRatingLabel}',
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _Fact(
+                              label: 'Comprador',
+                              value:
+                                  '${order.buyerName!}  ·  ${order.buyerRatingLabel}',
+                            ),
+                          ),
+                          if (order.buyerId != null)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 16),
+                              child: Icon(Icons.open_in_new, size: 18, color: Colors.grey),
+                            ),
+                        ],
                       ),
                     ),
                   if (order.buyerPhone != null)

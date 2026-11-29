@@ -162,6 +162,7 @@ class _ChapaTuRepuestoAppState extends State<ChapaTuRepuestoApp>
           builder: (_) => ReceiptPage(orderId: settings.arguments! as int),
         ),
         BuyerProfilePage.route => MaterialPageRoute<void>(
+          settings: settings,
           builder: (_) => const BuyerProfilePage(),
         ),
         ProfilePage.route => MaterialPageRoute<void>(
