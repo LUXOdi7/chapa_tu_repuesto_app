@@ -34,6 +34,7 @@ class _AdminShellState extends State<AdminShell> {
     'Tiendas',
     'Pedidos',
     'Movimientos',
+    'Suscripciones',
     'Registros',
     'Chat',
     'Sugerencias',
@@ -64,6 +65,7 @@ class _AdminShellState extends State<AdminShell> {
           _StoresTab(),
           _OrdersTab(),
           _MovementsTab(),
+          _SubscriptionsTab(),
           _RegistrationsTab(),
           _DirectChatTab(),
           _FeedbackTab(),
@@ -76,6 +78,7 @@ class _AdminShellState extends State<AdminShell> {
         NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Tiendas'),
         NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Pedidos'),
         NavigationDestination(icon: Icon(Icons.payments_outlined), label: 'Movimientos'),
+        NavigationDestination(icon: Icon(Icons.card_membership_outlined), label: 'Suscrip.'),
         NavigationDestination(icon: Icon(Icons.person_add_outlined), label: 'Registros'),
         NavigationDestination(icon: Icon(Icons.chat_outlined), label: 'Chat'),
         NavigationDestination(icon: Icon(Icons.feedback_outlined), label: 'Ideas'),
@@ -490,17 +493,19 @@ class _StoresTabState extends State<_StoresTab> {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         ),
                         onPressed: () async {
+                          final r = await _askSubscriptionPayment(context, s.businessName);
+                          if (r == null || !context.mounted) return;
                           try {
-                            await admin.extendSubscription(s.id);
+                            await admin.extendSubscription(s.id, amount: r.$1, extend: r.$2);
                             if (context.mounted) {
-                              showInfo(context, 'Suscripción extendida 30 días');
+                              showInfo(context, r.$2 ? 'Pago registrado · +30 días' : 'Pago registrado');
                               setState(() => _reload++);
                             }
                           } catch (e) {
                             if (context.mounted) showError(context, e);
                           }
                         },
-                        child: const Text('+30 días'),
+                        child: const Text('Pago suscr.'),
                       ),
                     ],
                   ),
@@ -866,6 +871,119 @@ void _showPaymentImages(BuildContext context, List<String> urls) {
       ),
     ),
   );
+}
+
+/// Monto Yape recibido y si suma 30 dias (no, si la suscripcion ya se extendio).
+Future<(double, bool)?> _askSubscriptionPayment(BuildContext context, String store) {
+  final amount = TextEditingController(text: '100');
+  var extend = true;
+  return showDialog<(double, bool)>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setD) => AlertDialog(
+        title: Text('Pago de suscripción · $store'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: amount,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Monto Yape (S/)'),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Extender 30 días'),
+              value: extend,
+              onChanged: (v) => setD(() => extend = v ?? true),
+            ),
+            const Text('Se adjunta la última captura que la tienda envió por el chat.'),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              final v = double.tryParse(amount.text.replaceAll(',', '.'));
+              if (v != null && v > 0) Navigator.pop(ctx, (v, extend));
+            },
+            child: const Text('Registrar'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Suscripciones (pagos Yape de proveedores)
+// ---------------------------------------------------------------------------
+class _SubscriptionsTab extends StatefulWidget {
+  const _SubscriptionsTab();
+
+  @override
+  State<_SubscriptionsTab> createState() => _SubscriptionsTabState();
+}
+
+class _SubscriptionsTabState extends State<_SubscriptionsTab> {
+  int _reload = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final admin = AppScope.adminOf(context);
+    return RefreshIndicator(
+      onRefresh: () async => setState(() => _reload++),
+      child: AsyncView<Map<String, dynamic>>(
+        refreshKey: '$_reload',
+        load: admin.subscriptions,
+        builder: (context, data) {
+          final items = (data['items'] as List?) ?? [];
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _StatGrid(items: [
+                ('Pagos', '${data['total']}', Icons.card_membership),
+                ('Total', soles(data['total_amount'] ?? 0), Icons.payments),
+              ]),
+              const SectionTitle('Detalle'),
+              if (items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('Aún no hay pagos. Regístralos en Tiendas → "Pago suscr."'),
+                ),
+              for (final raw in items)
+                if (raw is Map)
+                  Builder(builder: (context) {
+                    final img = ApiConfig.imageUrl(raw['image_url'] as String?);
+                    final until = raw['subscription_paid_until'] as String?;
+                    return Column(children: [
+                      ListTile(
+                        leading: img != null
+                            ? GestureDetector(
+                                onTap: () => _showPaymentImages(context, [img]),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.network(img, width: 40, height: 40, fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => const Icon(Icons.image_not_supported)),
+                                ),
+                              )
+                            : const Icon(Icons.card_membership),
+                        title: Text('${(raw['store'] as Map?)?['business_name'] ?? ''}  ·  '
+                            '${soles((raw['amount'] as num?) ?? 0)}'),
+                        subtitle: Text(
+                          'Pagado ${(raw['created_at'] as String? ?? '').split('T').first}'
+                          '${until != null ? '  ·  vence ${until.split('T').first}' : ''}'
+                          '${img == null ? '  ·  sin captura' : ''}',
+                        ),
+                      ),
+                      const Divider(height: 1),
+                    ]);
+                  }),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------

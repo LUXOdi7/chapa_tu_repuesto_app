@@ -51,8 +51,18 @@ class AdminRepository {
     asMap(await _api.patch('/admin/stores/$id', body: {'verified': verified})),
   );
 
-  Future<void> extendSubscription(int storeId) =>
-      _api.patch('/admin/stores/$storeId/subscription');
+  /// Registra el pago Yape de la suscripcion; `extend` suma 30 dias.
+  Future<void> extendSubscription(
+    int storeId, {
+    double amount = 100,
+    bool extend = true,
+  }) => _api.patch(
+    '/admin/stores/$storeId/subscription',
+    body: {'amount': amount, 'extend': extend},
+  );
+
+  Future<Map<String, dynamic>> subscriptions() async =>
+      asMap(await _api.get('/admin/subscriptions'));
 
   Future<List<Order>> orders({String? statusFilter}) async => asMapList(
     await _api.get('/admin/orders', query: {'status_filter': statusFilter}),
