@@ -234,3 +234,5 @@ Firebase (push por polling/correo hasta que exista proyecto FCM).
 - 2026-11-24 · **Programa de referidos con incentivos (frontend)**: `User.referralCredits` (int) parseado del backend. En `profile_page.dart`: muestra créditos junto al código de referido + mensaje WhatsApp mejorado ("primera compra sin comisión"). En `checkout_page.dart`: calcula descuento de referido (1% por crédito, resta de la comisión base) y muestra texto verde "Descuento por referido: -X%". Backend calcula la comisión real.
 
 - **2026-11-29** — Panel admin **Suscripciones**: tabla `subscription_payments`; `PATCH /admin/stores/{id}/subscription` acepta `{amount=100, extend=true}`, registra el pago y adjunta la última captura que la tienda envió por chat directo; `GET /admin/subscriptions` lista pagos + total. En la app: pestaña "Suscrip." y botón "Pago suscr." en Tiendas (con "Extender 30 días" opcional, para registrar pagos ya extendidos).
+
+- 2026-11-29 · **APK v1.11.0+21** en GitHub Releases: https://github.com/LUXOdi7/chapa_tu_repuesto_app/releases/tag/v1.11.0 (panel Suscripciones, admin@ctr.pe).
