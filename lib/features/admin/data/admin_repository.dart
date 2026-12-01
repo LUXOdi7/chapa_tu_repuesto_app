@@ -64,8 +64,18 @@ class AdminRepository {
   Future<Map<String, dynamic>> subscriptions() async =>
       asMap(await _api.get('/admin/subscriptions'));
 
-  Future<List<Order>> orders({String? statusFilter}) async => asMapList(
-    await _api.get('/admin/orders', query: {'status_filter': statusFilter}),
+  Future<List<Order>> orders({
+    String? statusFilter,
+    int? storeId,
+    String? dateFrom,
+    String? dateTo,
+  }) async => asMapList(
+    await _api.get('/admin/orders', query: {
+      'status_filter': statusFilter,
+      'store_id': storeId,
+      'date_from': dateFrom,
+      'date_to': dateTo,
+    }),
   ).map(Order.fromJson).toList();
 
   Future<List<Map<String, dynamic>>> feedback({bool onlyOpen = true}) async =>

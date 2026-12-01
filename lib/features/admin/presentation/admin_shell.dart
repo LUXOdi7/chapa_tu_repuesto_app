@@ -530,11 +530,72 @@ class _OrdersTab extends StatefulWidget {
 }
 
 class _OrdersTabState extends State<_OrdersTab> {
+  String? _dateFrom;
+  String? _dateTo;
+  String _preset = 'all';
+  String? _statusFilter;
+  int? _storeId;
+  String _storeName = '';
+  List<Store>? _stores;
+  int _reload = 0;
+
+  static const _statusOptions = {
+    null: 'Todos',
+    'created': 'Creado',
+    'payment_verified': 'Pago verificado',
+    'payment_rejected': 'Pago rechazado',
+    'preparing': 'Preparando',
+    'shipped': 'Despachado',
+    'delivered': 'Entregado',
+    'closed': 'Cerrado',
+    'cancelled': 'Cancelado',
+  };
+
+  void _applyPreset(String preset) {
+    final now = DateTime.now();
+    _preset = preset;
+    switch (preset) {
+      case 'day':
+        _dateFrom = DateTime(now.year, now.month, now.day).toIso8601String();
+        _dateTo = null;
+      case 'week':
+        _dateFrom = now.subtract(const Duration(days: 7)).toIso8601String();
+        _dateTo = null;
+      case 'month':
+        _dateFrom = DateTime(now.year, now.month, 1).toIso8601String();
+        _dateTo = null;
+      default:
+        _dateFrom = null;
+        _dateTo = null;
+    }
+    setState(() => _reload++);
+  }
+
+  Future<void> _pickRange() async {
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (range == null) return;
+    setState(() {
+      _preset = 'custom';
+      _dateFrom = range.start.toIso8601String();
+      _dateTo = range.end.add(const Duration(days: 1)).toIso8601String();
+      _reload++;
+    });
+  }
+
+  Future<void> _loadStores() async {
+    _stores ??= await AppScope.adminOf(context).stores();
+  }
+
   Future<void> _exportOrdersPdf(BuildContext context) async {
     final base = ApiConfig.baseUrl;
     final token = AppScope.of(context).api.token;
     final params = <String, String>{};
     if (token != null) params['token'] = token;
+    if (_statusFilter != null) params['status_filter'] = _statusFilter!;
     final uri = Uri.parse('$base/admin/orders.pdf').replace(queryParameters: params);
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
@@ -548,7 +609,7 @@ class _OrdersTabState extends State<_OrdersTab> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Row(
             children: [
-              const Expanded(child: Text('Todos los pedidos', style: TextStyle(fontWeight: FontWeight.bold))),
+              const Expanded(child: Text('Pedidos', style: TextStyle(fontWeight: FontWeight.bold))),
               OutlinedButton.icon(
                 onPressed: () => _exportOrdersPdf(context),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
@@ -557,11 +618,99 @@ class _OrdersTabState extends State<_OrdersTab> {
             ],
           ),
         ),
+        // Date presets
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final e in {'all': 'Todos', 'day': 'Hoy', 'week': 'Semana', 'month': 'Mes'}.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(e.value),
+                      selected: _preset == e.key,
+                      onSelected: (_) => _applyPreset(e.key),
+                    ),
+                  ),
+                ActionChip(
+                  avatar: const Icon(Icons.date_range, size: 16),
+                  label: Text(_preset == 'custom' ? 'Rango ✓' : 'Rango'),
+                  onPressed: _pickRange,
+                ),
+              ],
+            ),
+          ),
+        ),
+        // Status + store filters
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String?>(
+                  initialValue: _statusFilter,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Estado',
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  ),
+                  items: _statusOptions.entries
+                      .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)))
+                      .toList(),
+                  onChanged: (v) => setState(() { _statusFilter = v; _reload++; }),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Autocomplete<Store>(
+                  fieldViewBuilder: (context, ctrl, focus, onSubmit) {
+                    if (_storeId == null && ctrl.text.isEmpty) ctrl.text = _storeName;
+                    return TextField(
+                      controller: ctrl,
+                      focusNode: focus,
+                      decoration: InputDecoration(
+                        labelText: 'Proveedor',
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        suffixIcon: _storeId != null
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 16),
+                                onPressed: () {
+                                  ctrl.clear();
+                                  setState(() { _storeId = null; _storeName = ''; _reload++; });
+                                },
+                              )
+                            : null,
+                      ),
+                    );
+                  },
+                  optionsBuilder: (text) async {
+                    await _loadStores();
+                    final q = text.text.toLowerCase();
+                    if (q.isEmpty) return _stores ?? [];
+                    return (_stores ?? []).where((s) => s.businessName.toLowerCase().contains(q));
+                  },
+                  displayStringForOption: (s) => s.businessName,
+                  onSelected: (s) => setState(() { _storeId = s.id; _storeName = s.businessName; _reload++; }),
+                ),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: AsyncView<List<Order>>(
-            load: admin.orders,
+            load: () => admin.orders(
+              statusFilter: _statusFilter,
+              storeId: _storeId,
+              dateFrom: _dateFrom,
+              dateTo: _dateTo,
+            ),
             isEmpty: (o) => o.isEmpty,
-            emptyMessage: 'Todavía no hay pedidos.',
+            emptyMessage: 'No hay pedidos con estos filtros.',
+            refreshKey: '$_dateFrom|$_dateTo|$_statusFilter|$_storeId|$_reload',
             builder: (context, orders) => ListView.separated(
               itemCount: orders.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
