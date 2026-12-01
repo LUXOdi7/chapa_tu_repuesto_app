@@ -432,17 +432,11 @@ class AdaptiveScaffold extends StatelessWidget {
         appBar: appBar,
         body: body,
         floatingActionButton: floatingActionButton,
-        bottomNavigationBar: destinations.length <= 5
-            ? NavigationBar(
-                selectedIndex: selectedIndex,
-                onDestinationSelected: onSelected,
-                destinations: destinations,
-              )
-            : _ScrollableNavBar(
-                selectedIndex: selectedIndex,
-                onSelected: onSelected,
-                destinations: destinations,
-              ),
+        bottomNavigationBar: _ScrollableNavBar(
+          selectedIndex: selectedIndex,
+          onSelected: onSelected,
+          destinations: destinations,
+        ),
       );
     }
     return Scaffold(
