@@ -246,3 +246,6 @@ Firebase (push por polling/correo hasta que exista proyecto FCM).
   - **Reviews en StorePage**: filtro por estrellas (chips 1-5★ + "Todas"), mostrar más/menos (3 iniciales, botón expandir). Widget `_ReviewSection` stateful.
   - **Preview imagen en chat**: al seleccionar imagen aparece barra preview con miniatura (`Image.memory`), botón cancelar (✕) y enviar (✈). `_pendingImage`/`_pendingBytes` state.
   - **Deuda por proveedor en movimientos admin**: sección "Deuda por proveedor" con ListTile por tienda (pedidos, total, comisión, "A pagar" = total - comisión). Datos de `suppliers[]` del backend.
+- 2026-11-30 · **Galería capturas con navegación**: `_showPaymentImages` ahora es `_ImageGalleryDialog` stateful con `PageController`, flechas prev/next, indicador "1/N" y botón cerrar.
+- 2026-11-30 · **Ideas → Reportes**: tab renombrado a "Reportes" (icono `analytics`). Contiene ranking de proveedores por ventas (gráfica barras + lista numerada con pedidos/total/comisión/a pagar) + sección sugerencias debajo.
+- 2026-11-30 · **PDFs mejorados (backend)**: `StyledPDF` con barra azul marca, cajas resumen naranja, tablas con filas alternas, footer paginado. Aplicado a pedidos, movimientos, registros y recibo.
