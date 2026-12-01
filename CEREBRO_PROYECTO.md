@@ -236,3 +236,13 @@ Firebase (push por polling/correo hasta que exista proyecto FCM).
 - **2026-11-29** — Panel admin **Suscripciones**: tabla `subscription_payments`; `PATCH /admin/stores/{id}/subscription` acepta `{amount=100, extend=true}`, registra el pago y adjunta la última captura que la tienda envió por chat directo; `GET /admin/subscriptions` lista pagos + total. En la app: pestaña "Suscrip." y botón "Pago suscr." en Tiendas (con "Extender 30 días" opcional, para registrar pagos ya extendidos).
 
 - 2026-11-29 · **APK v1.11.0+21** en GitHub Releases: https://github.com/LUXOdi7/chapa_tu_repuesto_app/releases/tag/v1.11.0 (panel Suscripciones, admin@ctr.pe).
+- 2026-11-29 · **v1.10.0 — Perfil comprador + movimientos + pickup labels**:
+  - **BuyerProfilePage** (`/buyer-profile`): muestra avatar, nombre, tipo, rating, teléfono, fecha registro. Accesible desde Order Tracking (InkWell + icono ↗ en nombre del comprador). Fix: `settings:` pasado a `MaterialPageRoute` para que `arguments` lleguen.
+  - **Pickup labels**: `orderStatusLabel`/`orderActionLabel` aceptan `isPickup:` — 'shipped' → 'Listo para recoger en tienda', 'delivered' → 'Recogido en tienda'. `Order.isPickup` y `Order.buyerId` parseados del backend.
+  - **Carrito se limpia tras checkout**: `scope.cart.clear()` en `checkout_page.dart`.
+  - **NotificationBell en AdminShell**: campana de notificaciones en AppBar del panel admin.
+  - **Movimientos tab fix**: backend cambiado de `paid_at != None` a `status == closed`.
+- 2026-11-30 · **v1.10.0 — Batch UI features**:
+  - **Reviews en StorePage**: filtro por estrellas (chips 1-5★ + "Todas"), mostrar más/menos (3 iniciales, botón expandir). Widget `_ReviewSection` stateful.
+  - **Preview imagen en chat**: al seleccionar imagen aparece barra preview con miniatura (`Image.memory`), botón cancelar (✕) y enviar (✈). `_pendingImage`/`_pendingBytes` state.
+  - **Deuda por proveedor en movimientos admin**: sección "Deuda por proveedor" con ListTile por tienda (pedidos, total, comisión, "A pagar" = total - comisión). Datos de `suppliers[]` del backend.
