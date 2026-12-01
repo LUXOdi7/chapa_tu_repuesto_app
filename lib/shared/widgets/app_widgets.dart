@@ -91,6 +91,98 @@ class PartImage extends StatelessWidget {
   }
 }
 
+void showImageViewer(BuildContext context, List<String> urls, {int initial = 0}) {
+  Navigator.of(context).push(PageRouteBuilder(
+    opaque: false,
+    barrierColor: Colors.black87,
+    pageBuilder: (_, __, ___) => _FullImageViewer(urls: urls, initial: initial),
+  ));
+}
+
+class _FullImageViewer extends StatefulWidget {
+  const _FullImageViewer({required this.urls, required this.initial});
+  final List<String> urls;
+  final int initial;
+
+  @override
+  State<_FullImageViewer> createState() => _FullImageViewerState();
+}
+
+class _FullImageViewerState extends State<_FullImageViewer> {
+  late final PageController _ctrl;
+  late int _page;
+
+  @override
+  void initState() {
+    super.initState();
+    _page = widget.initial;
+    _ctrl = PageController(initialPage: _page);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final many = widget.urls.length > 1;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: GestureDetector(
+        onTap: () => Navigator.pop(context),
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: _ctrl,
+              itemCount: widget.urls.length,
+              onPageChanged: (i) => setState(() => _page = i),
+              itemBuilder: (_, i) => InteractiveViewer(
+                child: Center(
+                  child: Image.network(
+                    ApiConfig.imageUrl(widget.urls[i]) ?? widget.urls[i],
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 64, color: Colors.white54),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 8,
+              right: 8,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+            if (many)
+              Positioned(
+                bottom: 24,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left, color: Colors.white),
+                      onPressed: _page > 0 ? () => _ctrl.previousPage(duration: const Duration(milliseconds: 250), curve: Curves.ease) : null,
+                    ),
+                    Text('${_page + 1} / ${widget.urls.length}', style: const TextStyle(color: Colors.white, fontSize: 14)),
+                    IconButton(
+                      icon: const Icon(Icons.chevron_right, color: Colors.white),
+                      onPressed: _page < widget.urls.length - 1 ? () => _ctrl.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.ease) : null,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Semaforo de disponibilidad: verde con stock, gris agotado, ambar si queda
 /// poco (el mecanico necesita saber si alcanza para hoy).
 class StockChip extends StatelessWidget {

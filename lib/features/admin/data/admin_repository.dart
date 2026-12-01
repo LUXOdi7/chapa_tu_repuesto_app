@@ -156,4 +156,7 @@ class AdminRepository {
       ),
     ),
   );
+
+  Future<void> deleteDirectMessageImage(int messageId) =>
+      _api.delete('/admin/direct-messages/$messageId/image');
 }

@@ -406,26 +406,36 @@ class _Gallery extends StatefulWidget {
 class _GalleryState extends State<_Gallery> {
   int _page = 0;
 
+  void _openViewer() {
+    if (widget.images.isEmpty) return;
+    showImageViewer(context, widget.images, initial: _page);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.images.length <= 1) {
-      return PartImage(
-        path: widget.images.isEmpty ? null : widget.images.first,
-        height: 220,
+      return GestureDetector(
+        onTap: _openViewer,
+        child: PartImage(
+          path: widget.images.isEmpty ? null : widget.images.first,
+          height: 260,
+        ),
       );
     }
     return SizedBox(
-      height: 220,
+      height: 260,
       child: Stack(
         children: [
           PageView.builder(
             itemCount: widget.images.length,
             onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (_, i) =>
-                PartImage(path: widget.images[i], height: 220),
+            itemBuilder: (_, i) => GestureDetector(
+              onTap: _openViewer,
+              child: PartImage(path: widget.images[i], height: 260),
+            ),
           ),
           Positioned(
-            bottom: 8,
+            bottom: 12,
             left: 0,
             right: 0,
             child: Row(
@@ -433,8 +443,8 @@ class _GalleryState extends State<_Gallery> {
               children: [
                 for (var i = 0; i < widget.images.length; i++)
                   Container(
-                    width: i == _page ? 18 : 7,
-                    height: 7,
+                    width: i == _page ? 20 : 8,
+                    height: 8,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
                       color: i == _page
@@ -446,6 +456,20 @@ class _GalleryState extends State<_Gallery> {
               ],
             ),
           ),
+          if (widget.images.length > 1) ...[
+            Positioned(
+              left: 4, top: 0, bottom: 0,
+              child: Center(
+                child: Icon(Icons.chevron_left, color: Colors.white70, size: 28),
+              ),
+            ),
+            Positioned(
+              right: 4, top: 0, bottom: 0,
+              child: Center(
+                child: Icon(Icons.chevron_right, color: Colors.white70, size: 28),
+              ),
+            ),
+          ],
         ],
       ),
     );

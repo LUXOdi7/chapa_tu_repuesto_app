@@ -122,6 +122,9 @@ class OrderRepository {
         ),
       );
 
+  Future<void> deleteMessageImage(int orderId, int messageId) =>
+      _api.delete('/orders/$orderId/messages/$messageId/image');
+
   Future<Order> reviewBuyer(
     int orderId, {
     required int rating,

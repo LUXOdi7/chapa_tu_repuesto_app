@@ -36,8 +36,8 @@ class _ChatPageState extends State<ChatPage> {
   bool _loading = true;
   bool _sending = false;
   late String _channel;
-  XFile? _pendingImage;
-  Uint8List? _pendingBytes;
+  List<XFile> _pendingImages = [];
+  List<Uint8List> _pendingBytes = [];
 
   @override
   void initState() {
@@ -112,38 +112,57 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Future<void> _pickImage() async {
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
+    final files = await ImagePicker().pickMultiImage(
       maxWidth: 1200,
       imageQuality: 80,
+      limit: 3,
     );
-    if (file == null || !mounted) return;
-    final bytes = await file.readAsBytes();
+    if (files.isEmpty || !mounted) return;
+    final picked = files.take(3).toList();
+    final bytes = await Future.wait(picked.map((f) => f.readAsBytes()));
     if (!mounted) return;
-    setState(() { _pendingImage = file; _pendingBytes = bytes; });
+    setState(() { _pendingImages = picked; _pendingBytes = bytes; });
   }
 
-  void _cancelImage() => setState(() { _pendingImage = null; _pendingBytes = null; });
+  void _cancelImage() => setState(() { _pendingImages = []; _pendingBytes = []; });
 
   Future<void> _confirmImage() async {
-    final file = _pendingImage;
-    if (file == null) return;
-    setState(() { _sending = true; _pendingImage = null; _pendingBytes = null; });
+    if (_pendingImages.isEmpty) return;
+    final files = List<XFile>.from(_pendingImages);
+    setState(() { _sending = true; _pendingImages = []; _pendingBytes = []; });
     try {
-      final imageUrl = await AppScope.of(context).api.uploadImage(file, folder: 'chat');
-      if (!mounted) return;
-      final sent = await AppScope.ordersOf(context).sendMessage(
-        widget.order.id,
-        'Captura de pago',
-        imageUrl: imageUrl,
-        channel: _channel,
-      );
-      if (!mounted) return;
-      _merge([sent]);
+      for (final file in files) {
+        final imageUrl = await AppScope.of(context).api.uploadImage(file, folder: 'chat');
+        if (!mounted) return;
+        final sent = await AppScope.ordersOf(context).sendMessage(
+          widget.order.id,
+          'Imagen adjunta',
+          imageUrl: imageUrl,
+          channel: _channel,
+        );
+        if (!mounted) return;
+        _merge([sent]);
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _deleteImage(ChatMessage msg) async {
+    try {
+      await AppScope.ordersOf(context).deleteMessageImage(widget.order.id, msg.id);
+      if (!mounted) return;
+      setState(() {
+        final idx = _messages.indexWhere((m) => m.id == msg.id);
+        if (idx >= 0) _messages[idx] = ChatMessage(
+          id: msg.id, senderId: msg.senderId, senderName: msg.senderName,
+          body: msg.body, at: msg.at, channel: msg.channel,
+        );
+      });
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 
@@ -275,18 +294,19 @@ class _ChatPageState extends State<ChatPage> {
                                   if (m.imageUrl != null)
                                     Padding(
                                       padding: const EdgeInsets.only(bottom: 6),
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Image.network(
-                                          ApiConfig.imageUrl(m.imageUrl!) ??
-                                              m.imageUrl!,
-                                          width: double.infinity,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              const Icon(
-                                                Icons.broken_image,
-                                                size: 48,
-                                              ),
+                                      child: GestureDetector(
+                                        onTap: () => showImageViewer(context, [m.imageUrl!]),
+                                        onLongPress: mine ? () => _deleteImage(m) : null,
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(maxHeight: 180, maxWidth: 220),
+                                            child: Image.network(
+                                              ApiConfig.imageUrl(m.imageUrl!) ?? m.imageUrl!,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 48),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -307,29 +327,26 @@ class _ChatPageState extends State<ChatPage> {
                     },
                   ),
           ),
-          if (_pendingImage != null)
+          if (_pendingImages.isNotEmpty)
             Container(
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               padding: const EdgeInsets.all(8),
               child: Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: _pendingBytes != null
-                        ? Image.memory(_pendingBytes!, width: 60, height: 60, fit: BoxFit.cover)
-                        : const Icon(Icons.image, size: 60),
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(child: Text('Captura lista para enviar')),
-                  IconButton(
-                    onPressed: _cancelImage,
-                    icon: const Icon(Icons.close),
-                    tooltip: 'Cancelar',
-                  ),
+                  for (var i = 0; i < _pendingBytes.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(_pendingBytes[i], width: 50, height: 50, fit: BoxFit.cover),
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text('${_pendingImages.length} imagen(es)')),
+                  IconButton(onPressed: _cancelImage, icon: const Icon(Icons.close)),
                   IconButton.filled(
                     onPressed: _sending ? null : _confirmImage,
                     icon: const Icon(Icons.send),
-                    tooltip: 'Enviar captura',
                   ),
                 ],
               ),
@@ -340,7 +357,7 @@ class _ChatPageState extends State<ChatPage> {
               child: Row(
                 children: [
                   IconButton(
-                    onPressed: _sending || _pendingImage != null ? null : _pickImage,
+                    onPressed: _sending || _pendingImages.isNotEmpty ? null : _pickImage,
                     icon: const Icon(Icons.image_outlined),
                     tooltip: 'Enviar imagen',
                   ),

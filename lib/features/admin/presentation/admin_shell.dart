@@ -1623,27 +1623,45 @@ class _DirectChatViewState extends State<_DirectChatView> {
   }
 
   Future<void> _sendImage() async {
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
+    final files = await ImagePicker().pickMultiImage(
       maxWidth: 1200,
       imageQuality: 80,
+      limit: 3,
     );
-    if (file == null || !mounted) return;
+    if (files.isEmpty || !mounted) return;
     setState(() => _sending = true);
     try {
-      final imageUrl = await AppScope.of(context).api.uploadImage(file, folder: 'chat');
-      if (!mounted) return;
-      final sent = await AppScope.adminOf(context).sendDirectMessage(
-        widget.userId,
-        'Imagen adjunta',
-        imageUrl: imageUrl,
-      );
-      if (!mounted) return;
-      _merge([sent]);
+      for (final file in files.take(3)) {
+        final imageUrl = await AppScope.of(context).api.uploadImage(file, folder: 'chat');
+        if (!mounted) return;
+        final sent = await AppScope.adminOf(context).sendDirectMessage(
+          widget.userId,
+          'Imagen adjunta',
+          imageUrl: imageUrl,
+        );
+        if (!mounted) return;
+        _merge([sent]);
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _deleteImage(DirectChatMessage msg) async {
+    try {
+      await AppScope.adminOf(context).deleteDirectMessageImage(msg.id);
+      if (!mounted) return;
+      setState(() {
+        final idx = _messages.indexWhere((m) => m.id == msg.id);
+        if (idx >= 0) _messages[idx] = DirectChatMessage(
+          id: msg.id, senderId: msg.senderId, senderName: msg.senderName,
+          body: msg.body, at: msg.at,
+        );
+      });
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 
@@ -1699,13 +1717,19 @@ class _DirectChatViewState extends State<_DirectChatView> {
                             if (m.imageUrl != null)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 6),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image.network(
-                                    ApiConfig.imageUrl(m.imageUrl!) ?? m.imageUrl!,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 48),
+                                child: GestureDetector(
+                                  onTap: () => showImageViewer(context, [m.imageUrl!]),
+                                  onLongPress: mine ? () => _deleteImage(m) : null,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(maxHeight: 180, maxWidth: 220),
+                                      child: Image.network(
+                                        ApiConfig.imageUrl(m.imageUrl!) ?? m.imageUrl!,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 48),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),

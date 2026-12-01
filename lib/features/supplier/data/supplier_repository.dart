@@ -122,6 +122,9 @@ class SupplierRepository {
         body: {'body': body, 'image_url': imageUrl},
       )));
 
+  Future<void> deleteDirectMessageImage(int messageId) =>
+      _api.delete('/direct-messages/$messageId/image');
+
   /// Cuerpo comun de POST y PUT de productos.
   static Map<String, dynamic> productBody({
     required String name,
