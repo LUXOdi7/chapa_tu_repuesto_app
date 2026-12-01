@@ -18,6 +18,7 @@ import 'features/cart/presentation/cart_page.dart';
 import 'features/cart/presentation/cart_store.dart';
 import 'features/cart/presentation/checkout_page.dart';
 import 'features/catalog/data/catalog_repository.dart';
+import 'features/catalog/presentation/favorites_store.dart';
 import 'features/catalog/presentation/product_detail_page.dart';
 import 'features/catalog/presentation/search_page.dart';
 import 'features/catalog/presentation/store_page.dart';
@@ -81,6 +82,7 @@ class _ChapaTuRepuestoAppState extends State<ChapaTuRepuestoApp>
   late final _admin = AdminRepository(_api);
   late final _session = Session(_api, _auth);
   final _cart = CartStore();
+  final _favorites = FavoritesStore();
 
   @override
   void initState() {
@@ -89,6 +91,7 @@ class _ChapaTuRepuestoAppState extends State<ChapaTuRepuestoApp>
     _session.loadCategories = _catalog.loadCategories;
     _session.restore();
     _cart.restore();
+    _favorites.load();
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -109,6 +112,7 @@ class _ChapaTuRepuestoAppState extends State<ChapaTuRepuestoApp>
   void dispose() {
     _session.dispose();
     _cart.dispose();
+    _favorites.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -124,6 +128,7 @@ class _ChapaTuRepuestoAppState extends State<ChapaTuRepuestoApp>
       suppliers: _suppliers,
       admin: _admin,
       cart: _cart,
+      favorites: _favorites,
       child: ValueListenableBuilder<ThemeMode>(
         valueListenable: themeMode,
         builder: (context, mode, _) => MaterialApp(

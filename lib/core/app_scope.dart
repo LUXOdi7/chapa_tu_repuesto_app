@@ -5,6 +5,7 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/session.dart';
 import '../features/cart/presentation/cart_store.dart';
 import '../features/catalog/data/catalog_repository.dart';
+import '../features/catalog/presentation/favorites_store.dart';
 import '../features/orders/data/order_repository.dart';
 import '../features/supplier/data/supplier_repository.dart';
 import 'network/api_client.dart';
@@ -25,6 +26,7 @@ class AppScope extends InheritedWidget {
     required this.suppliers,
     required this.admin,
     required this.cart,
+    required this.favorites,
     required super.child,
   });
 
@@ -36,6 +38,7 @@ class AppScope extends InheritedWidget {
   final SupplierRepository suppliers;
   final AdminRepository admin;
   final CartStore cart;
+  final FavoritesStore favorites;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -49,6 +52,7 @@ class AppScope extends InheritedWidget {
   static SupplierRepository suppliersOf(BuildContext c) => of(c).suppliers;
   static AdminRepository adminOf(BuildContext c) => of(c).admin;
   static CartStore cartOf(BuildContext c) => of(c).cart;
+  static FavoritesStore favoritesOf(BuildContext c) => of(c).favorites;
 
   @override
   bool updateShouldNotify(AppScope oldWidget) =>

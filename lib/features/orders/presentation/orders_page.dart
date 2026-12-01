@@ -20,6 +20,7 @@ class OrdersView extends StatefulWidget {
 
 class _OrdersViewState extends State<OrdersView> {
   String? _filter;
+  String _search = '';
   int _reload = 0;
 
   static const _filters = {
@@ -30,6 +31,8 @@ class _OrdersViewState extends State<OrdersView> {
     'preparing': 'En preparación',
     'shipped': 'Despachados',
     'delivered': 'Entregados',
+    'closed': 'Cerrados',
+    'cancelled': 'Cancelados',
   };
 
   @override
@@ -38,22 +41,36 @@ class _OrdersViewState extends State<OrdersView> {
 
     return Column(
       children: [
-        SizedBox(
-          height: 46,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            children: [
-              for (final entry in _filters.entries) ...[
-                FilterChip(
-                  label: Text(entry.value),
-                  selected: _filter == entry.key,
-                  onSelected: (_) => setState(() => _filter = entry.key),
-                  visualDensity: VisualDensity.compact,
-                ),
-                const SizedBox(width: 8),
-              ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: TextField(
+            decoration: const InputDecoration(
+              hintText: 'Buscar por código o tienda',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+              isDense: true,
+              contentPadding:
+                  EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+            onChanged: (v) => setState(() => _search = v.toLowerCase()),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: DropdownButtonFormField<String?>(
+            initialValue: _filter,
+            decoration: const InputDecoration(
+              labelText: 'Estado',
+              border: OutlineInputBorder(),
+              isDense: true,
+              contentPadding:
+                  EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+            items: [
+              for (final e in _filters.entries)
+                DropdownMenuItem(value: e.key, child: Text(e.value)),
             ],
+            onChanged: (v) => setState(() => _filter = v),
           ),
         ),
         Expanded(
@@ -68,49 +85,60 @@ class _OrdersViewState extends State<OrdersView> {
             emptyMessage: _filter == null
                 ? 'Todavía no hay pedidos'
                 : 'No hay pedidos en ese estado',
-            builder: (context, orders) => RefreshIndicator(
-              onRefresh: () async => setState(() => _reload++),
-              child: ListView.separated(
-                itemCount: orders.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (context, i) {
-                  final order = orders[i];
-                  final color = orderStatusColor(order.status);
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: color.withValues(alpha: 0.2),
-                      child: Icon(
-                        orderStatusIcon(order.status),
-                        size: 20,
-                        color: color,
+            builder: (context, orders) {
+              final visible = _search.isEmpty
+                  ? orders
+                  : orders.where((o) =>
+                      o.code.toLowerCase().contains(_search) ||
+                      o.store.businessName.toLowerCase().contains(_search),
+                    ).toList();
+              return RefreshIndicator(
+                onRefresh: () async => setState(() => _reload++),
+                child: visible.isEmpty
+                    ? Center(child: Text('Sin resultados para "$_search"'))
+                    : ListView.separated(
+                        itemCount: visible.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, i) {
+                          final order = visible[i];
+                          final color = orderStatusColor(order.status);
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: color.withValues(alpha: 0.2),
+                              child: Icon(
+                                orderStatusIcon(order.status),
+                                size: 20,
+                                color: color,
+                              ),
+                            ),
+                            title: Text(
+                              order.code,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold),
+                            ),
+                            subtitle: Text(
+                              '${order.store.businessName}  ·  ${order.statusLabel}\n'
+                              '${shortDate(order.createdAt)}',
+                            ),
+                            isThreeLine: true,
+                            trailing: Text(
+                              soles(order.total),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold),
+                            ),
+                            onTap: () async {
+                              await Navigator.pushNamed(
+                                context,
+                                OrderTrackingPage.route,
+                                arguments: order.id,
+                              );
+                              if (context.mounted) setState(() => _reload++);
+                            },
+                          );
+                        },
                       ),
-                    ),
-                    title: Text(
-                      order.code,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text(
-                      '${order.store.businessName}  ·  ${order.statusLabel}\n'
-                      '${shortDate(order.createdAt)}',
-                    ),
-                    isThreeLine: true,
-                    trailing: Text(
-                      soles(order.total),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    onTap: () async {
-                      await Navigator.pushNamed(
-                        context,
-                        OrderTrackingPage.route,
-                        arguments: order.id,
-                      );
-                      // Al volver el estado pudo cambiar (pago, despacho...).
-                      if (context.mounted) setState(() => _reload++);
-                    },
-                  );
-                },
-              ),
-            ),
+              );
+            },
           ),
         ),
       ],

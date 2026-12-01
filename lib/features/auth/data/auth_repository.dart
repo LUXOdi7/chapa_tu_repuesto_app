@@ -164,8 +164,15 @@ class AuthRepository {
   Future<void> deleteMoto(int id) => _api.delete('/auth/me/motos/$id');
 
   // ---- Notificaciones (campana) ----
-  Future<List<Map<String, dynamic>>> notifications() async =>
-      asMapList(asMap(await _api.get('/notifications'))['items']);
+  Future<List<Map<String, dynamic>>> notifications({
+    bool? unreadOnly,
+    String? kind,
+  }) async {
+    final q = <String, dynamic>{};
+    if (unreadOnly == true) q['unread_only'] = 'true';
+    if (kind != null) q['kind'] = kind;
+    return asMapList(asMap(await _api.get('/notifications', query: q))['items']);
+  }
 
   Future<int> unreadNotifications() async =>
       asMap(await _api.get('/notifications/unread-count'))['unread'] as int? ??

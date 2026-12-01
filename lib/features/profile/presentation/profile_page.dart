@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/app_scope.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/format.dart';
 import '../../../core/network/api_config.dart';
 import '../../../main.dart' show shopMode, themeMode;
 import '../../../shared/widgets/app_widgets.dart';
@@ -370,6 +371,23 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                   ),
+                  ListenableBuilder(
+                    listenable: AppScope.favoritesOf(context),
+                    builder: (context, _) {
+                      final favs = AppScope.favoritesOf(context);
+                      return ListTile(
+                        leading: const Icon(Icons.favorite_outline),
+                        title: const Text('Mis favoritos'),
+                        subtitle: Text('${favs.ids.length} guardados'),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const _FavoritesPage(),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                   if (user.buyerRatingCount > 0)
                     ListTile(
                       leading: const Icon(Icons.star_outline),
@@ -467,6 +485,70 @@ class _ProfilePageState extends State<ProfilePage> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _FavoritesPage extends StatelessWidget {
+  const _FavoritesPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mis favoritos')),
+      body: ListenableBuilder(
+        listenable: scope.favorites,
+        builder: (context, _) {
+          final ids = scope.favorites.ids.toList();
+          if (ids.isEmpty) {
+            return const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.favorite_border, size: 64, color: Colors.grey),
+                  SizedBox(height: 8),
+                  Text('Aún no has guardado favoritos.'),
+                ],
+              ),
+            );
+          }
+          return ListView.builder(
+            itemCount: ids.length,
+            itemBuilder: (context, i) => FutureBuilder(
+              future: scope.catalog.product(ids[i]),
+              builder: (context, snap) {
+                if (!snap.hasData) {
+                  return const ListTile(
+                    leading: SizedBox(
+                      width: 24, height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    title: Text('Cargando...'),
+                  );
+                }
+                final p = snap.data!;
+                return ListTile(
+                  leading: SizedBox(
+                    width: 48, height: 48,
+                    child: PartImage(path: p.imageUrl, height: 48),
+                  ),
+                  title: Text(p.name, maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                  subtitle: Text(soles(p.price)),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.favorite, color: Colors.red),
+                    onPressed: () => scope.favorites.toggle(p.id),
+                  ),
+                  onTap: () => Navigator.pushNamed(
+                    context, '/product', arguments: p.id,
+                  ),
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }

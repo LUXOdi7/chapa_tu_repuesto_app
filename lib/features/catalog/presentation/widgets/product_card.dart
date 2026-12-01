@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/app_scope.dart';
 import '../../../../core/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../domain/product.dart';
@@ -44,6 +45,25 @@ class ProductCard extends StatelessWidget {
                   top: 6,
                   left: 6,
                   child: StockChip(stock: product.stock, dense: true),
+                ),
+                Positioned(
+                  bottom: 6,
+                  right: 6,
+                  child: ListenableBuilder(
+                    listenable: AppScope.favoritesOf(context),
+                    builder: (context, _) {
+                      final favs = AppScope.favoritesOf(context);
+                      final liked = favs.isFavorite(product.id);
+                      return GestureDetector(
+                        onTap: () => favs.toggle(product.id),
+                        child: Icon(
+                          liked ? Icons.favorite : Icons.favorite_border,
+                          size: 22,
+                          color: liked ? Colors.red : Colors.white70,
+                        ),
+                      );
+                    },
+                  ),
                 ),
                 if (compatibilityConfirmed)
                   Positioned(

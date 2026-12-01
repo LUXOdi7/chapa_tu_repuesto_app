@@ -7,6 +7,7 @@ import 'package:chapa_tu_repuesto_app/features/admin/data/admin_repository.dart'
 import 'package:chapa_tu_repuesto_app/features/auth/data/auth_repository.dart';
 import 'package:chapa_tu_repuesto_app/features/auth/presentation/session.dart';
 import 'package:chapa_tu_repuesto_app/features/cart/presentation/cart_store.dart';
+import 'package:chapa_tu_repuesto_app/features/catalog/presentation/favorites_store.dart';
 import 'package:chapa_tu_repuesto_app/features/catalog/data/catalog_repository.dart';
 import 'package:chapa_tu_repuesto_app/features/orders/data/order_repository.dart';
 import 'package:chapa_tu_repuesto_app/features/supplier/data/supplier_repository.dart';
@@ -56,6 +57,7 @@ Widget _app() {
     suppliers: SupplierRepository(api),
     admin: AdminRepository(api),
     cart: CartStore(),
+    favorites: FavoritesStore(),
     child: MaterialApp(
       theme: buildTheme(Brightness.light),
       home: const Scaffold(body: SupplierStatsView()),
