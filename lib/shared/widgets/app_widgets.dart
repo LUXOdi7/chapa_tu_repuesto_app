@@ -432,11 +432,17 @@ class AdaptiveScaffold extends StatelessWidget {
         appBar: appBar,
         body: body,
         floatingActionButton: floatingActionButton,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onSelected,
-          destinations: destinations,
-        ),
+        bottomNavigationBar: destinations.length <= 5
+            ? NavigationBar(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: onSelected,
+                destinations: destinations,
+              )
+            : _ScrollableNavBar(
+                selectedIndex: selectedIndex,
+                onSelected: onSelected,
+                destinations: destinations,
+              ),
       );
     }
     return Scaffold(
@@ -465,6 +471,154 @@ class AdaptiveScaffold extends StatelessWidget {
           Expanded(child: body),
         ],
       ),
+    );
+  }
+}
+
+class _ScrollableNavBar extends StatefulWidget {
+  const _ScrollableNavBar({
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.destinations,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final List<NavigationDestination> destinations;
+
+  @override
+  State<_ScrollableNavBar> createState() => _ScrollableNavBarState();
+}
+
+class _ScrollableNavBarState extends State<_ScrollableNavBar> {
+  final _ctrl = ScrollController();
+  bool _showLeft = false;
+  bool _showRight = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_updateArrows);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _updateArrows() {
+    final sl = _ctrl.position.pixels > 4;
+    final sr = _ctrl.position.pixels < _ctrl.position.maxScrollExtent - 4;
+    if (sl != _showLeft || sr != _showRight) {
+      setState(() { _showLeft = sl; _showRight = sr; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant, width: 0.5)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Stack(
+            children: [
+              ListView.builder(
+                controller: _ctrl,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                itemCount: widget.destinations.length,
+                itemBuilder: (context, i) {
+                  final d = widget.destinations[i];
+                  final selected = i == widget.selectedIndex;
+                  return InkWell(
+                    onTap: () => widget.onSelected(i),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconTheme(
+                            data: IconThemeData(
+                              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                              size: 24,
+                            ),
+                            child: (selected ? d.selectedIcon : null) ?? d.icon,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            d.label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (selected)
+                            Container(
+                              margin: const EdgeInsets.only(top: 2),
+                              width: 16,
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: scheme.primary,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+              if (_showLeft)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: _NavArrow(icon: Icons.chevron_left, scheme: scheme),
+                ),
+              if (_showRight)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: _NavArrow(icon: Icons.chevron_right, scheme: scheme),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavArrow extends StatelessWidget {
+  const _NavArrow({required this.icon, required this.scheme});
+  final IconData icon;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 20,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: icon == Icons.chevron_left ? Alignment.centerLeft : Alignment.centerRight,
+          end: icon == Icons.chevron_left ? Alignment.centerRight : Alignment.centerLeft,
+          colors: [scheme.surface, scheme.surface.withValues(alpha: 0)],
+        ),
+      ),
+      child: Icon(icon, size: 16, color: scheme.onSurfaceVariant),
     );
   }
 }
