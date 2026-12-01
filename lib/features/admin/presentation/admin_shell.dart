@@ -1700,7 +1700,7 @@ class _DirectChatViewState extends State<_DirectChatView> {
 }
 
 // ---------------------------------------------------------------------------
-// Reportes (ranking proveedores + sugerencias)
+// Reportes
 // ---------------------------------------------------------------------------
 class _ReportsTab extends StatefulWidget {
   const _ReportsTab();
@@ -1712,81 +1712,229 @@ class _ReportsTab extends StatefulWidget {
 class _ReportsTabState extends State<_ReportsTab> {
   int _reload = 0;
 
+  Future<Map<String, dynamic>> _loadAll() async {
+    final admin = AppScope.adminOf(context);
+    final results = await Future.wait([
+      admin.stats(),
+      admin.movements(),
+      admin.orders(),
+      admin.registrations(),
+      admin.feedback(),
+    ]);
+    return {
+      'stats': results[0] as Map<String, dynamic>,
+      'movements': results[1] as Map<String, dynamic>,
+      'orders': results[2] as List<Order>,
+      'registrations': results[3] as Map<String, dynamic>,
+      'feedback': results[4] as List<Map<String, dynamic>>,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final admin = AppScope.adminOf(context);
     return RefreshIndicator(
       onRefresh: () async => setState(() => _reload++),
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const SectionTitle('Ranking de proveedores por ventas'),
-          AsyncView<Map<String, dynamic>>(
-            refreshKey: _reload,
-            load: () => admin.movements(),
-            builder: (context, data) {
-              final suppliers = ((data['suppliers'] as List?) ?? [])
-                  .whereType<Map>()
-                  .toList();
-              if (suppliers.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('No hay movimientos cerrados aún.'),
-                );
-              }
-              return Column(
-                children: [
-                  SizedBox(
-                    height: 140,
-                    child: _BarChart(
-                      values: suppliers
-                          .map((s) => (
-                            (s['store_name'] as String? ?? '').length > 12
-                                ? '${(s['store_name'] as String).substring(0, 12)}…'
-                                : s['store_name'] as String? ?? '',
-                            (s['total'] as num?)?.toDouble() ?? 0,
-                          ))
-                          .toList(),
+      child: AsyncView<Map<String, dynamic>>(
+        refreshKey: _reload,
+        load: _loadAll,
+        builder: (context, data) {
+          final stats = data['stats'] as Map<String, dynamic>;
+          final movements = data['movements'] as Map<String, dynamic>;
+          final orders = data['orders'] as List<Order>;
+          final registrations = data['registrations'] as Map<String, dynamic>;
+          final feedback = data['feedback'] as List<Map<String, dynamic>>;
+          final orderStats = (stats['orders'] as Map).cast<String, dynamic>();
+          final admin = AppScope.adminOf(context);
+
+          // 1. Pedidos por estado
+          final statusEntries = orderStats.entries.where((e) => (e.value as num) > 0).toList();
+          final totalOrders = statusEntries.fold<int>(0, (s, e) => s + (e.value as num).toInt());
+
+          // 5. Tasa de conversión
+          final created = (orderStats['created'] as num?)?.toInt() ?? 0;
+          final closed = (orderStats['closed'] as num?)?.toInt() ?? 0;
+          final convRate = totalOrders > 0 ? (closed / totalOrders * 100) : 0.0;
+
+          // 3. Top compradores
+          final buyerTotals = <String, double>{};
+          for (final o in orders) {
+            final name = o.buyerName ?? 'Sin nombre';
+            buyerTotals[name] = (buyerTotals[name] ?? 0) + o.total;
+          }
+          final topBuyers = buyerTotals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+
+          // 4. Comisión por mes — from movements items
+          final movItems = ((movements['items'] as List?) ?? []).whereType<Map>().toList();
+          final feeByMonth = <String, double>{};
+          for (final it in movItems) {
+            final date = it['updated_at'] as String? ?? it['paid_at'] as String? ?? '';
+            if (date.length >= 7) {
+              final month = date.substring(0, 7);
+              feeByMonth[month] = (feeByMonth[month] ?? 0) + ((it['platform_fee'] as num?)?.toDouble() ?? 0);
+            }
+          }
+          final feeMonths = feeByMonth.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+
+          // 2. Suppliers
+          final suppliers = ((movements['suppliers'] as List?) ?? []).whereType<Map>().toList();
+
+          // 6. Referidos
+          final regItems = ((registrations['items'] as List?) ?? []).whereType<Map>().toList();
+          final referred = regItems.where((r) => r['referrer_name'] != null).toList();
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // ── 1. Pedidos por estado ──
+              const SectionTitle('Pedidos por estado'),
+              if (statusEntries.isEmpty)
+                const Text('Sin pedidos.')
+              else ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    height: 24,
+                    child: Row(
+                      children: [
+                        for (final e in statusEntries)
+                          Expanded(
+                            flex: (e.value as num).toInt(),
+                            child: Container(color: orderStatusColor(e.key)),
+                          ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  for (var i = 0; i < suppliers.length; i++)
-                    ListTile(
-                      dense: true,
-                      leading: CircleAvatar(
-                        radius: 14,
-                        child: Text('${i + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    for (final e in statusEntries)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(width: 10, height: 10, decoration: BoxDecoration(color: orderStatusColor(e.key), borderRadius: BorderRadius.circular(2))),
+                          const SizedBox(width: 4),
+                          Text('${orderStatusLabel(e.key)}: ${e.value}', style: const TextStyle(fontSize: 12)),
+                        ],
                       ),
-                      title: Text(suppliers[i]['store_name'] as String? ?? ''),
-                      subtitle: Text(
-                        '${suppliers[i]['orders']} pedidos  ·  Total ${soles(suppliers[i]['total'] ?? 0)}  ·  Comisión ${soles(suppliers[i]['fee'] ?? 0)}',
+                  ],
+                ),
+              ],
+
+              // ── 5. Tasa de conversión ──
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.trending_up, size: 32),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Tasa de cierre: ${convRate.toStringAsFixed(1)}%', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                            Text('$closed cerrados de $totalOrders totales  ·  $created pendientes de pago', style: const TextStyle(fontSize: 12)),
+                          ],
+                        ),
                       ),
-                      trailing: Text(
-                        soles(suppliers[i]['payable'] ?? 0),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  const Divider(),
-                ],
-              );
-            },
-          ),
-          const SectionTitle('Sugerencias de usuarios'),
-          AsyncView<List<Map<String, dynamic>>>(
-            refreshKey: _reload,
-            load: admin.feedback,
-            isEmpty: (f) => f.isEmpty,
-            emptyIcon: Icons.lightbulb_outline,
-            emptyMessage: 'Sin sugerencias pendientes.',
-            builder: (context, items) => Column(
-              children: [
-                for (final f in items)
+                    ],
+                  ),
+                ),
+              ),
+
+              // ── 2. Ranking proveedores ──
+              const SectionTitle('Ranking de proveedores por ventas'),
+              if (suppliers.isEmpty)
+                const Text('No hay movimientos cerrados aún.')
+              else ...[
+                SizedBox(
+                  height: 140,
+                  child: _BarChart(
+                    values: suppliers
+                        .map((s) => (
+                          (s['store_name'] as String? ?? '').length > 12
+                              ? '${(s['store_name'] as String).substring(0, 12)}…'
+                              : s['store_name'] as String? ?? '',
+                          (s['total'] as num?)?.toDouble() ?? 0,
+                        ))
+                        .toList(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (var i = 0; i < suppliers.length; i++)
+                  ListTile(
+                    dense: true,
+                    leading: CircleAvatar(radius: 14, child: Text('${i + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                    title: Text(suppliers[i]['store_name'] as String? ?? ''),
+                    subtitle: Text('${suppliers[i]['orders']} pedidos  ·  Total ${soles(suppliers[i]['total'] ?? 0)}  ·  Comisión ${soles(suppliers[i]['fee'] ?? 0)}'),
+                    trailing: Text(soles(suppliers[i]['payable'] ?? 0), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                const Divider(),
+              ],
+
+              // ── 3. Top compradores ──
+              const SectionTitle('Top compradores por gasto'),
+              if (topBuyers.isEmpty)
+                const Text('Sin pedidos.')
+              else
+                for (var i = 0; i < topBuyers.length && i < 10; i++)
+                  ListTile(
+                    dense: true,
+                    leading: CircleAvatar(radius: 14, child: Text('${i + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                    title: Text(topBuyers[i].key),
+                    trailing: Text(soles(topBuyers[i].value), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+              const Divider(),
+
+              // ── 4. Comisión por mes ──
+              const SectionTitle('Comisión acumulada por mes'),
+              if (feeMonths.isEmpty)
+                const Text('Sin movimientos cerrados.')
+              else ...[
+                SizedBox(
+                  height: 120,
+                  child: _BarChart(
+                    values: feeMonths.map((e) => (e.key.substring(2), e.value)).toList(),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                for (final e in feeMonths)
+                  ListTile(
+                    dense: true,
+                    title: Text(e.key),
+                    trailing: Text(soles(e.value), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                const Divider(),
+              ],
+
+              // ── 6. Red de referidos ──
+              const SectionTitle('Usuarios referidos'),
+              if (referred.isEmpty)
+                const Text('Ningún usuario se registró con código de referido.')
+              else
+                for (final r in referred)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.person_add, size: 20),
+                    title: Text('${r['name']}'),
+                    subtitle: Text('Referido por: ${r['referrer_name']}  ·  ${r['email']}'),
+                  ),
+              const Divider(),
+
+              // ── Sugerencias ──
+              const SectionTitle('Sugerencias de usuarios'),
+              if (feedback.isEmpty)
+                const Text('Sin sugerencias pendientes.')
+              else
+                for (final f in feedback)
                   Card(
                     child: ListTile(
                       title: Text(f['subject'] as String? ?? ''),
-                      subtitle: Text(
-                        '${f['message']}\n— ${(f['user'] as Map)['name']} (${(f['user'] as Map)['email']})',
-                      ),
+                      subtitle: Text('${f['message']}\n— ${(f['user'] as Map)['name']} (${(f['user'] as Map)['email']})'),
                       isThreeLine: true,
                       trailing: IconButton(
                         tooltip: 'Marcar resuelta',
@@ -1802,10 +1950,9 @@ class _ReportsTabState extends State<_ReportsTab> {
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
