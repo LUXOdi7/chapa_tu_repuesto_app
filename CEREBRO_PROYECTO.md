@@ -252,3 +252,13 @@ Firebase (push por polling/correo hasta que exista proyecto FCM).
 - 2026-11-30 · **Filtros en panel Pedidos admin**: chips fecha (Todos/Hoy/Semana/Mes/Rango), dropdown estado (8 estados + Todos), autocomplete proveedor con botón limpiar. `AsyncView` recarga por `refreshKey`.
 - 2026-11-30 · **Referidos en Registros**: cada usuario muestra "Referido por: X · Código: Y" si aplica. Backend expone `referrer_name`, `referral_code`, `referred_by`.
 - 2026-11-30 · **6 reportes en tab Reportes**: (1) pedidos por estado (barra apilada + leyenda), (2) tasa de cierre (card %), (3) ranking proveedores (bar chart + lista), (4) top 10 compradores por gasto, (5) comisión acumulada por mes (bar chart + lista), (6) red de referidos. Todo con datos de endpoints existentes, agregados client-side.
+- 2026-12-01 · **v1.14.0+24 — Ponytail ultra batch**:
+  - **Búsqueda en pedidos**: TextField client-side filter por código o tienda.
+  - **Exportar notificaciones PDF**: botón en AppBar → abre PDF del backend.
+  - **Favoritos locales**: heart icon en ProductCard, FavoritesStore (FlutterSecureStorage), página "Mis favoritos" en perfil.
+  - **Notificaciones leídas/no leídas**: tabs ChoiceChip + filtro por tipo (DropdownButton).
+  - **Filtro pedidos combobox**: reemplaza FilterChips por DropdownButtonFormField con estados closed/cancelled añadidos.
+  - **Registros: combobox periodo + rol**: reemplaza FilterChips por 2 DropdownButtonFormField (periodo: Todos/Hoy/Semana/Mes/Año/Rango + rol). Strings date-only para compatibilidad Python.
+  - **Chat admin: buscador**: TextField filtra conversaciones por nombre/razón social/correo.
+  - **Pie chart pedidos por estado**: `_PieChartPainter` (CustomPainter) reemplaza barra apilada.
+  - **Fix appVersion**: hardcode corregido de 1.10.0 → 1.14.0.
