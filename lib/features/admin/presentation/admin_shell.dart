@@ -37,7 +37,7 @@ class _AdminShellState extends State<AdminShell> {
     'Suscripciones',
     'Registros',
     'Chat',
-    'Sugerencias',
+    'Reportes',
     'Reclamos',
   ];
 
@@ -68,7 +68,7 @@ class _AdminShellState extends State<AdminShell> {
           _SubscriptionsTab(),
           _RegistrationsTab(),
           _DirectChatTab(),
-          _FeedbackTab(),
+          _ReportsTab(),
           _ReclamacionesTab(),
         ],
       ),
@@ -81,7 +81,7 @@ class _AdminShellState extends State<AdminShell> {
         NavigationDestination(icon: Icon(Icons.card_membership_outlined), label: 'Suscrip.'),
         NavigationDestination(icon: Icon(Icons.person_add_outlined), label: 'Registros'),
         NavigationDestination(icon: Icon(Icons.chat_outlined), label: 'Chat'),
-        NavigationDestination(icon: Icon(Icons.feedback_outlined), label: 'Ideas'),
+        NavigationDestination(icon: Icon(Icons.analytics_outlined), label: 'Reportes'),
         NavigationDestination(icon: Icon(Icons.report_problem_outlined), label: 'Reclamos'),
       ],
     );
@@ -886,19 +886,89 @@ class _MovementsTabState extends State<_MovementsTab> {
 void _showPaymentImages(BuildContext context, List<String> urls) {
   showDialog(
     context: context,
-    builder: (_) => Dialog(
+    builder: (_) => _ImageGalleryDialog(urls: urls),
+  );
+}
+
+class _ImageGalleryDialog extends StatefulWidget {
+  const _ImageGalleryDialog({required this.urls});
+  final List<String> urls;
+
+  @override
+  State<_ImageGalleryDialog> createState() => _ImageGalleryDialogState();
+}
+
+class _ImageGalleryDialogState extends State<_ImageGalleryDialog> {
+  late final PageController _page;
+  int _current = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _page = PageController();
+  }
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.urls.length;
+    return Dialog(
       child: SizedBox(
         width: 400,
-        height: 400,
-        child: PageView.builder(
-          itemCount: urls.length,
-          itemBuilder: (_, i) => InteractiveViewer(
-            child: Image.network(urls[i], fit: BoxFit.contain),
-          ),
+        height: 440,
+        child: Column(
+          children: [
+            if (count > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('${_current + 1} / $count', style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            Expanded(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  PageView.builder(
+                    controller: _page,
+                    itemCount: count,
+                    onPageChanged: (i) => setState(() => _current = i),
+                    itemBuilder: (_, i) => InteractiveViewer(
+                      child: Image.network(widget.urls[i], fit: BoxFit.contain),
+                    ),
+                  ),
+                  if (count > 1) ...[
+                    Positioned(
+                      left: 4,
+                      child: IconButton.filledTonal(
+                        onPressed: _current > 0
+                            ? () => _page.previousPage(duration: const Duration(milliseconds: 250), curve: Curves.ease)
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                    ),
+                    Positioned(
+                      right: 4,
+                      child: IconButton.filledTonal(
+                        onPressed: _current < count - 1
+                            ? () => _page.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.ease)
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Monto Yape recibido y si suma 30 dias (no, si la suscripcion ya se extendio).
@@ -1477,55 +1547,112 @@ class _DirectChatViewState extends State<_DirectChatView> {
 }
 
 // ---------------------------------------------------------------------------
-// Sugerencias
+// Reportes (ranking proveedores + sugerencias)
 // ---------------------------------------------------------------------------
-class _FeedbackTab extends StatefulWidget {
-  const _FeedbackTab();
+class _ReportsTab extends StatefulWidget {
+  const _ReportsTab();
 
   @override
-  State<_FeedbackTab> createState() => _FeedbackTabState();
+  State<_ReportsTab> createState() => _ReportsTabState();
 }
 
-class _FeedbackTabState extends State<_FeedbackTab> {
+class _ReportsTabState extends State<_ReportsTab> {
   int _reload = 0;
 
   @override
   Widget build(BuildContext context) {
     final admin = AppScope.adminOf(context);
-    return AsyncView<List<Map<String, dynamic>>>(
-      refreshKey: _reload,
-      load: admin.feedback,
-      isEmpty: (f) => f.isEmpty,
-      emptyIcon: Icons.lightbulb_outline,
-      emptyMessage: 'Sin sugerencias pendientes.',
-      builder: (context, items) => ListView.builder(
-        padding: const EdgeInsets.all(12),
-        itemCount: items.length,
-        itemBuilder: (context, i) {
-          final f = items[i];
-          final user = (f['user'] as Map).cast<String, dynamic>();
-          return Card(
-            child: ListTile(
-              title: Text(f['subject'] as String? ?? ''),
-              subtitle: Text(
-                '${f['message']}\n— ${user['name']} (${user['email']})',
-              ),
-              isThreeLine: true,
-              trailing: IconButton(
-                tooltip: 'Marcar resuelta',
-                icon: const Icon(Icons.task_alt),
-                onPressed: () async {
-                  try {
-                    await admin.resolveFeedback(f['id'] as int);
-                    if (context.mounted) setState(() => _reload++);
-                  } catch (e) {
-                    if (context.mounted) showError(context, e);
-                  }
-                },
-              ),
+    return RefreshIndicator(
+      onRefresh: () async => setState(() => _reload++),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const SectionTitle('Ranking de proveedores por ventas'),
+          AsyncView<Map<String, dynamic>>(
+            refreshKey: _reload,
+            load: () => admin.movements(),
+            builder: (context, data) {
+              final suppliers = ((data['suppliers'] as List?) ?? [])
+                  .whereType<Map>()
+                  .toList();
+              if (suppliers.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('No hay movimientos cerrados aún.'),
+                );
+              }
+              return Column(
+                children: [
+                  SizedBox(
+                    height: 140,
+                    child: _BarChart(
+                      values: suppliers
+                          .map((s) => (
+                            (s['store_name'] as String? ?? '').length > 12
+                                ? '${(s['store_name'] as String).substring(0, 12)}…'
+                                : s['store_name'] as String? ?? '',
+                            (s['total'] as num?)?.toDouble() ?? 0,
+                          ))
+                          .toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < suppliers.length; i++)
+                    ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 14,
+                        child: Text('${i + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      ),
+                      title: Text(suppliers[i]['store_name'] as String? ?? ''),
+                      subtitle: Text(
+                        '${suppliers[i]['orders']} pedidos  ·  Total ${soles(suppliers[i]['total'] ?? 0)}  ·  Comisión ${soles(suppliers[i]['fee'] ?? 0)}',
+                      ),
+                      trailing: Text(
+                        soles(suppliers[i]['payable'] ?? 0),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  const Divider(),
+                ],
+              );
+            },
+          ),
+          const SectionTitle('Sugerencias de usuarios'),
+          AsyncView<List<Map<String, dynamic>>>(
+            refreshKey: _reload,
+            load: admin.feedback,
+            isEmpty: (f) => f.isEmpty,
+            emptyIcon: Icons.lightbulb_outline,
+            emptyMessage: 'Sin sugerencias pendientes.',
+            builder: (context, items) => Column(
+              children: [
+                for (final f in items)
+                  Card(
+                    child: ListTile(
+                      title: Text(f['subject'] as String? ?? ''),
+                      subtitle: Text(
+                        '${f['message']}\n— ${(f['user'] as Map)['name']} (${(f['user'] as Map)['email']})',
+                      ),
+                      isThreeLine: true,
+                      trailing: IconButton(
+                        tooltip: 'Marcar resuelta',
+                        icon: const Icon(Icons.task_alt),
+                        onPressed: () async {
+                          try {
+                            await admin.resolveFeedback(f['id'] as int);
+                            if (context.mounted) setState(() => _reload++);
+                          } catch (e) {
+                            if (context.mounted) showError(context, e);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
