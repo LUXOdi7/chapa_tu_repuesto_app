@@ -100,25 +100,7 @@ class StorePage extends StatelessWidget {
               isEmpty: (r) => r.isEmpty,
               emptyIcon: Icons.star_border,
               emptyMessage: 'Todavía no tiene calificaciones.',
-              builder: (context, reviews) => Column(
-                children: [
-                  for (final r in reviews)
-                    ListTile(
-                      dense: true,
-                      leading: Text(
-                        '${r.rating} ★',
-                        style: const TextStyle(
-                          color: Colors.amber,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      title: Text(
-                        r.comment.isEmpty ? 'Sin comentario' : r.comment,
-                      ),
-                      subtitle: Text(r.buyerName),
-                    ),
-                ],
-              ),
+              builder: (context, reviews) => _ReviewSection(reviews: reviews),
             ),
             SectionTitle('Repuestos (${store.productCount ?? 0})'),
             AsyncView<ProductPage>(
@@ -325,6 +307,80 @@ class _StoresViewState extends State<StoresView> {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _ReviewSection extends StatefulWidget {
+  const _ReviewSection({required this.reviews});
+  final List<StoreReview> reviews;
+
+  @override
+  State<_ReviewSection> createState() => _ReviewSectionState();
+}
+
+class _ReviewSectionState extends State<_ReviewSection> {
+  int? _starFilter;
+  bool _expanded = false;
+  static const _collapsed = 3;
+
+  List<StoreReview> get _filtered => _starFilter == null
+      ? widget.reviews
+      : widget.reviews.where((r) => r.rating == _starFilter).toList();
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _expanded ? _filtered : _filtered.take(_collapsed).toList();
+    final hasMore = _filtered.length > _collapsed;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Wrap(
+            spacing: 6,
+            children: [
+              FilterChip(
+                label: const Text('Todas'),
+                selected: _starFilter == null,
+                onSelected: (_) => setState(() { _starFilter = null; _expanded = false; }),
+                visualDensity: VisualDensity.compact,
+              ),
+              for (final s in [5, 4, 3, 2, 1])
+                FilterChip(
+                  label: Text('$s ★'),
+                  selected: _starFilter == s,
+                  onSelected: (_) => setState(() { _starFilter = s; _expanded = false; }),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
+        ),
+        if (_filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Sin calificaciones con este filtro.'),
+          )
+        else ...[
+          for (final r in visible)
+            ListTile(
+              dense: true,
+              leading: Text(
+                '${r.rating} ★',
+                style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold),
+              ),
+              title: Text(r.comment.isEmpty ? 'Sin comentario' : r.comment),
+              subtitle: Text(r.buyerName),
+            ),
+          if (hasMore)
+            Center(
+              child: TextButton(
+                onPressed: () => setState(() => _expanded = !_expanded),
+                child: Text(_expanded ? 'Ver menos' : 'Ver más (${_filtered.length - _collapsed})'),
+              ),
+            ),
+        ],
       ],
     );
   }

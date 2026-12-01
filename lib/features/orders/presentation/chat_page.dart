@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -35,6 +36,8 @@ class _ChatPageState extends State<ChatPage> {
   bool _loading = true;
   bool _sending = false;
   late String _channel;
+  XFile? _pendingImage;
+  Uint8List? _pendingBytes;
 
   @override
   void initState() {
@@ -108,21 +111,26 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  Future<void> _sendImage() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(
+  Future<void> _pickImage() async {
+    final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       maxWidth: 1200,
       imageQuality: 80,
     );
     if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() { _pendingImage = file; _pendingBytes = bytes; });
+  }
 
-    setState(() => _sending = true);
+  void _cancelImage() => setState(() { _pendingImage = null; _pendingBytes = null; });
+
+  Future<void> _confirmImage() async {
+    final file = _pendingImage;
+    if (file == null) return;
+    setState(() { _sending = true; _pendingImage = null; _pendingBytes = null; });
     try {
-      final imageUrl = await AppScope.of(context).api.uploadImage(
-        file,
-        folder: 'chat',
-      );
+      final imageUrl = await AppScope.of(context).api.uploadImage(file, folder: 'chat');
       if (!mounted) return;
       final sent = await AppScope.ordersOf(context).sendMessage(
         widget.order.id,
@@ -299,13 +307,40 @@ class _ChatPageState extends State<ChatPage> {
                     },
                   ),
           ),
+          if (_pendingImage != null)
+            Container(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              padding: const EdgeInsets.all(8),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: _pendingBytes != null
+                        ? Image.memory(_pendingBytes!, width: 60, height: 60, fit: BoxFit.cover)
+                        : const Icon(Icons.image, size: 60),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('Captura lista para enviar')),
+                  IconButton(
+                    onPressed: _cancelImage,
+                    icon: const Icon(Icons.close),
+                    tooltip: 'Cancelar',
+                  ),
+                  IconButton.filled(
+                    onPressed: _sending ? null : _confirmImage,
+                    icon: const Icon(Icons.send),
+                    tooltip: 'Enviar captura',
+                  ),
+                ],
+              ),
+            ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
               child: Row(
                 children: [
                   IconButton(
-                    onPressed: _sending ? null : _sendImage,
+                    onPressed: _sending || _pendingImage != null ? null : _pickImage,
                     icon: const Icon(Icons.image_outlined),
                     tooltip: 'Enviar imagen',
                   ),

@@ -762,6 +762,34 @@ class _MovementsTabState extends State<_MovementsTab> {
                       ),
                     ),
                   ],
+                  if ((data['suppliers'] as List?)?.isNotEmpty == true) ...[
+                    const SectionTitle('Deuda por proveedor'),
+                    for (final s in (data['suppliers'] as List))
+                      if (s is Map)
+                        ListTile(
+                          dense: true,
+                          leading: CircleAvatar(
+                            radius: 14,
+                            child: Text('${s['orders']}', style: const TextStyle(fontSize: 11)),
+                          ),
+                          title: Text(s['store_name'] as String? ?? ''),
+                          subtitle: Text(
+                            'Total ${soles(s['total'] ?? 0)}  ·  comisión ${soles(s['fee'] ?? 0)}',
+                          ),
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Text('A pagar', style: TextStyle(fontSize: 10)),
+                              Text(
+                                soles(s['payable'] ?? 0),
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              ),
+                            ],
+                          ),
+                        ),
+                    const Divider(),
+                  ],
                   const SectionTitle('Detalle'),
                   for (final raw in items)
                     if (raw is Map)
