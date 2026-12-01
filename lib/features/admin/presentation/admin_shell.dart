@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1250,6 +1251,18 @@ class _RegistrationsTabState extends State<_RegistrationsTab> {
   String _preset = 'month';
   int _reload = 0;
 
+  static String _dateOnly(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  static const _presets = <String, String>{
+    'all': 'Todos',
+    'day': 'Hoy',
+    'week': 'Semana',
+    'month': 'Mes',
+    'year': 'Año',
+    'custom': 'Rango...',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -1261,16 +1274,16 @@ class _RegistrationsTabState extends State<_RegistrationsTab> {
     _preset = preset;
     switch (preset) {
       case 'day':
-        _dateFrom = DateTime(now.year, now.month, now.day).toIso8601String();
+        _dateFrom = _dateOnly(now);
         _dateTo = null;
       case 'week':
-        _dateFrom = now.subtract(const Duration(days: 7)).toIso8601String();
+        _dateFrom = _dateOnly(now.subtract(const Duration(days: 7)));
         _dateTo = null;
       case 'month':
-        _dateFrom = DateTime(now.year, now.month, 1).toIso8601String();
+        _dateFrom = _dateOnly(DateTime(now.year, now.month, 1));
         _dateTo = null;
       case 'year':
-        _dateFrom = DateTime(now.year, 1, 1).toIso8601String();
+        _dateFrom = _dateOnly(DateTime(now.year, 1, 1));
         _dateTo = null;
       default:
         _dateFrom = null;
@@ -1288,8 +1301,8 @@ class _RegistrationsTabState extends State<_RegistrationsTab> {
     if (range == null) return;
     setState(() {
       _preset = 'custom';
-      _dateFrom = range.start.toIso8601String();
-      _dateTo = range.end.add(const Duration(days: 1)).toIso8601String();
+      _dateFrom = _dateOnly(range.start);
+      _dateTo = _dateOnly(range.end.add(const Duration(days: 1)));
       _reload++;
     });
   }
@@ -1311,48 +1324,52 @@ class _RegistrationsTabState extends State<_RegistrationsTab> {
     final admin = AppScope.adminOf(context);
     return Column(
       children: [
-        SizedBox(
-          height: 46,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Row(
             children: [
-              for (final (key, label) in [
-                ('day', 'Hoy'),
-                ('week', 'Semana'),
-                ('month', 'Mes'),
-                ('year', 'Año'),
-              ]) ...[
-                FilterChip(
-                  label: Text(label),
-                  selected: _preset == key,
-                  onSelected: (_) => _applyPreset(key),
-                  visualDensity: VisualDensity.compact,
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _preset,
+                  decoration: const InputDecoration(
+                    labelText: 'Periodo',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
+                  items: [
+                    for (final e in _presets.entries)
+                      DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  ],
+                  onChanged: (v) {
+                    if (v == 'custom') {
+                      _pickRange();
+                    } else if (v != null) {
+                      _applyPreset(v);
+                    }
+                  },
                 ),
-                const SizedBox(width: 8),
-              ],
-              ActionChip(
-                label: const Text('Rango...'),
-                onPressed: _pickRange,
-                visualDensity: VisualDensity.compact,
               ),
               const SizedBox(width: 8),
-              for (final (key, label) in [
-                (null, 'Todos'),
-                ('buyer', 'Compradores'),
-                ('supplier', 'Proveedores'),
-              ]) ...[
-                FilterChip(
-                  label: Text(label),
-                  selected: _role == key,
-                  onSelected: (_) => setState(() {
-                    _role = key;
-                    _reload++;
-                  }),
-                  visualDensity: VisualDensity.compact,
+              Expanded(
+                child: DropdownButtonFormField<String?>(
+                  initialValue: _role,
+                  decoration: const InputDecoration(
+                    labelText: 'Rol',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: null, child: Text('Todos')),
+                    DropdownMenuItem(value: 'buyer', child: Text('Compradores')),
+                    DropdownMenuItem(value: 'supplier', child: Text('Proveedores')),
+                  ],
+                  onChanged: (v) => setState(() { _role = v; _reload++; }),
                 ),
-                const SizedBox(width: 8),
-              ],
+              ),
             ],
           ),
         ),
@@ -1452,6 +1469,7 @@ class _DirectChatTab extends StatefulWidget {
 class _DirectChatTabState extends State<_DirectChatTab> {
   int? _selectedUserId;
   int _reload = 0;
+  String _search = '';
 
   @override
   Widget build(BuildContext context) {
@@ -1466,29 +1484,60 @@ class _DirectChatTabState extends State<_DirectChatTab> {
     }
 
     final admin = AppScope.adminOf(context);
-    return AsyncView<List<Map<String, dynamic>>>(
-      refreshKey: _reload,
-      load: admin.directConversations,
-      isEmpty: (c) => c.isEmpty,
-      emptyIcon: Icons.chat_outlined,
-      emptyMessage: 'No hay proveedores registrados.',
-      builder: (context, convos) => ListView.separated(
-        itemCount: convos.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (context, i) {
-          final c = convos[i];
-          return ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.storefront)),
-            title: Text('${c['name']}'),
-            subtitle: Text(
-              '${c['store_name']}  ·  ${c['email']}\n'
-              '${c['last_message'] ?? 'Sin mensajes'}',
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Buscar por nombre, razón social o correo',
+              border: OutlineInputBorder(),
+              isDense: true,
             ),
-            isThreeLine: true,
-            onTap: () => setState(() => _selectedUserId = c['user_id'] as int),
-          );
-        },
-      ),
+            onChanged: (v) => setState(() => _search = v.toLowerCase()),
+          ),
+        ),
+        Expanded(
+          child: AsyncView<List<Map<String, dynamic>>>(
+            refreshKey: _reload,
+            load: admin.directConversations,
+            isEmpty: (c) => c.isEmpty,
+            emptyIcon: Icons.chat_outlined,
+            emptyMessage: 'No hay proveedores registrados.',
+            builder: (context, convos) {
+              final filtered = _search.isEmpty
+                  ? convos
+                  : convos.where((c) {
+                      final name = '${c['name']}'.toLowerCase();
+                      final store = '${c['store_name']}'.toLowerCase();
+                      final email = '${c['email']}'.toLowerCase();
+                      return name.contains(_search) ||
+                          store.contains(_search) ||
+                          email.contains(_search);
+                    }).toList();
+              return ListView.separated(
+                itemCount: filtered.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, i) {
+                  final c = filtered[i];
+                  return ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.storefront)),
+                    title: Text('${c['name']}'),
+                    subtitle: Text(
+                      '${c['store_name']}  ·  ${c['email']}\n'
+                      '${c['last_message'] ?? 'Sin mensajes'}',
+                    ),
+                    isThreeLine: true,
+                    onTap: () =>
+                        setState(() => _selectedUserId = c['user_id'] as int),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1790,18 +1839,17 @@ class _ReportsTabState extends State<_ReportsTab> {
               if (statusEntries.isEmpty)
                 const Text('Sin pedidos.')
               else ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: SizedBox(
-                    height: 24,
-                    child: Row(
-                      children: [
-                        for (final e in statusEntries)
-                          Expanded(
-                            flex: (e.value as num).toInt(),
-                            child: Container(color: orderStatusColor(e.key)),
-                          ),
-                      ],
+                SizedBox(
+                  height: 160,
+                  child: CustomPaint(
+                    size: const Size(160, 160),
+                    painter: _PieChartPainter(
+                      statusEntries
+                          .map((e) => (
+                                orderStatusColor(e.key),
+                                (e.value as num).toDouble(),
+                              ))
+                          .toList(),
                     ),
                   ),
                 ),
@@ -2065,6 +2113,28 @@ class _ReclamacionesTabState extends State<_ReclamacionesTab> {
 // ---------------------------------------------------------------------------
 // Grafico de barras minimo (sin dependencias)
 // ---------------------------------------------------------------------------
+class _PieChartPainter extends CustomPainter {
+  _PieChartPainter(this.slices);
+
+  final List<(Color color, double value)> slices;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = slices.fold(0.0, (s, e) => s + e.$2);
+    if (total == 0) return;
+    final rect = Rect.fromLTWH(0, 0, size.width, size.height).deflate(4);
+    var start = -math.pi / 2;
+    for (final (color, value) in slices) {
+      final sweep = (value / total) * 2 * math.pi;
+      canvas.drawArc(rect, start, sweep, true, Paint()..color = color);
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PieChartPainter old) => true;
+}
+
 class _BarChart extends StatelessWidget {
   const _BarChart({required this.values});
 
