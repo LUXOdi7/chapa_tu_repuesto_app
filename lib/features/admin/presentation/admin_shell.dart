@@ -1417,10 +1417,14 @@ class _RegistrationsTabState extends State<_RegistrationsTab> {
                           final loginTxt = raw['last_login_at'] != null
                               ? '  ·  Login: ${shortDate(parseServerDate(raw['last_login_at'] as String))}'
                               : '';
+                          final refName = raw['referrer_name'] as String?;
+                          final refCode = raw['referral_code'] as String?;
+                          final refTxt = refName != null ? '\nReferido por: $refName' : '';
+                          final codeTxt = refCode != null ? '  ·  Código: $refCode' : '';
                           return Text(
                             '${raw['email']}  ·  ${raw['role']}$prodTxt\n'
                             'Pedidos: ${raw['order_count']}  ·  Registro: ${shortDate(parseServerDate(raw['created_at'] as String))}'
-                            '$loginTxt',
+                            '$loginTxt$refTxt$codeTxt',
                           );
                         }),
                         isThreeLine: true,
