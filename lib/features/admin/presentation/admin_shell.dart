@@ -886,6 +886,7 @@ class _MovementsTabState extends State<_MovementsTab> {
                           ('Pagos', '${data['total']}', Icons.receipt_long),
                           ('Total', soles(data['total_amount'] ?? 0), Icons.payments),
                           ('Comisión', soles(data['total_fee'] ?? 0), Icons.percent),
+                          ('Compradores', '${data['completed_buyers'] ?? 0}', Icons.people),
                         ]),
                       ),
                       Padding(
